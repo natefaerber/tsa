@@ -87,6 +87,46 @@ To skip tsa steps in a specific repo (e.g. if the repo has its own hook config):
 git config --local hk.skipSteps "tsa-nocommit,tsa-commit-msg"
 ```
 
+### With an agent
+
+Paste this prompt into a coding agent (Claude Code, etc.) to wire tsa into hk
+globally — it applies to every repo on the machine:
+
+```
+Configure tsa (https://github.com/natefaerber/tsa), my personal git-hook
+utility, to run on every commit via hk (https://hk.jdx.dev). Steps:
+
+1. INSTALL the binary if it's missing. Check `which tsa` first; if absent,
+   run `mise use github:natefaerber/tsa` or `go install
+   github.com/natefaerber/tsa@latest`, then confirm with `tsa --version`.
+
+2. WIRE IT INTO GLOBAL hk CONFIG at ~/.config/hk/config.pkl. Edit that file
+   (create it if missing) so it calls the `tsa` binary DIRECTLY — never via a
+   wrapper script, which can go missing and break commits in every repo. Add
+   these steps, preserving any existing steps already configured:
+
+   - commit-msg → ["tsa-commit-msg"] { check = "tsa commit-msg {{commit_msg_file}}" }
+   - pre-commit → ["tsa-nocommit"]   { check = "tsa pre-commit {{files}}"; glob = List("*") }
+
+   The file amends the hk Config.pkl package; if you add the pre-commit step
+   and reference Builtins, also `import` the Builtins.pkl from the same hk
+   release. Resulting file should look like:
+
+     amends "package://github.com/jdx/hk/releases/download/v1.37.0/hk@1.37.0#/Config.pkl"
+
+     hooks {
+       ["pre-commit"]  { steps { ["tsa-nocommit"]   { check = "tsa pre-commit {{files}}"; glob = List("*") } } }
+       ["commit-msg"]  { steps { ["tsa-commit-msg"] { check = "tsa commit-msg {{commit_msg_file}}" } } }
+     }
+
+3. VERIFY end-to-end. Make a throwaway commit whose message includes a
+   `Co-Authored-By: Claude ...` line in any repo, confirm the hook runs and
+   that line is stripped from the final message (`git log -1 --pretty=%B`),
+   then reset the test commit. Do NOT bypass hooks with HK=0 or --no-verify.
+
+If hk isn't installed, tell me to `mise use -g hk` first. Report what changed.
+```
+
 ### As git hooks (manual)
 
 Add to your git hooks (e.g. `.git/hooks/pre-commit`):
